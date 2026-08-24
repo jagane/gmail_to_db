@@ -1,0 +1,25 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "gpumachine": {
+      "options": {
+        "baseURL": "http://<your_meta_muse_glimmer_service_machine>:8008/v1"
+      },
+      "models": {
+        "muse-glimmer": {
+          "name": "muse-glimmer"
+	}
+      }
+    }
+  },
+  "mcp": {
+    "mail-archive": {
+      "type": "local",
+      "command": ["/home/<your_username>/working/gmail_to_db/.venv/bin/mail-archive", "mcp"],
+      "enabled": true,
+      "environment": {
+        "MAIL_ARCHIVE_DSN": "postgresql://mail_reader@localhost/mail_archive"
+      }
+    }
+  }
+}

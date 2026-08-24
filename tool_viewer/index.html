@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>OpenCode Tool Output Viewer</title>
+<style>
+body { font-family: system-ui, sans-serif; margin: 0; background:#0f1115; color:#e6e6e6; }
+header { padding:16px 24px; background:#1a1d24; border-bottom:1px solid #2a2f3a; }
+h1 { margin:0; font-size:18px; }
+.container { display:flex; height:calc(100vh - 57px); }
+.sidebar { width:320px; background:#151821; border-right:1px solid #2a2f3a; overflow:auto; padding:12px; }
+.sidebar h2 { font-size:14px; margin:8px 0; color:#aab }
+.file-item { padding:10px; border-radius:8px; cursor:pointer; margin-bottom:6px; background:#1e2330; }
+.file-item:hover { background:#252b3a; }
+.file-item.active { background:#2a3350; outline:1px solid #4a5a8a; }
+.meta { font-size:11px; color:#888; }
+.main { flex:1; overflow:auto; padding:20px; }
+pre { background:#0b0d12; padding:16px; border-radius:8px; overflow:auto; white-space:pre-wrap; word-break:break-word; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th, td { padding:8px 10px; border-bottom:1px solid #2a2f3a; text-align:left; vertical-align:top; }
+th { color:#aab; font-weight:600; }
+.badge { display:inline-block; padding:2px 6px; border-radius:4px; background:#2a3350; font-size:11px; }
+.toolbar { display:flex; gap:8px; margin-bottom:12px; }
+button { background:#2a3350; color:#e6e6e6; border:1px solid #3a445f; padding:6px 10px; border-radius:6px; cursor:pointer; }
+button:hover { background:#334066; }
+</style>
+</head>
+<body>
+<header><h1>OpenCode Tool Output Viewer</h1><div style="font-size:12px;color:#888">Source: ~/.local/share/opencode/tool-output</div></header>
+<div class="container">
+  <div class="sidebar">
+    <h2>Tool files</h2>
+    <div id="fileList">Loading...</div>
+  </div>
+  <div class="main">
+    <div class="toolbar">
+      <button id="sortBtn">Sort by mtime ↓</button>
+      <button id="prettyBtn">Pretty JSON</button>
+      <span id="fileMeta" class="meta"></span>
+    </div>
+    <div id="view">Select a file</div>
+  </div>
+</div>
+<script>
+let files = [];
+let currentFile = null;
+let pretty = true;
+
+async function loadFiles(){
+  const res = await fetch('/api/files');
+  files = await res.json();
+  renderList();
+}
+function renderList(){
+  const el = document.getElementById('fileList');
+  if(files.length===0){ el.innerHTML='<div class="meta">No files found</div>'; return; }
+  el.innerHTML = files.map(f=>`
+    <div class="file-item ${f.name===currentFile?'active':''}" data-name="${f.name}">
+      <div>${f.name}</div>
+      <div class="meta">${new Date(f.mtime).toLocaleString()} • ${(f.size/1024).toFixed(1)} KB</div>
+    </div>
+  `).join('');
+  el.querySelectorAll('.file-item').forEach(div=>{
+    div.onclick = ()=> openFile(div.dataset.name);
+  });
+}
+async function openFile(name){
+  currentFile = name;
+  renderList();
+  const res = await fetch('/api/file/'+encodeURIComponent(name));
+  const data = await res.json();
+  document.getElementById('fileMeta').textContent = name;
+  renderData(data);
+}
+function renderData(data){
+  const view = document.getElementById('view');
+  if(data.error){ view.innerHTML = `<pre>${data.error}</pre>`; return; }
+  // Build a sorted application-like view
+  let html = '';
+  if(data.searched_product_terms || data.searched_transaction_terms){
+    html += `<h3>Search Terms</h3>`;
+    if(data.searched_product_terms) html += `<p><span class="badge">product</span> ${data.searched_product_terms.join(', ')}</p>`;
+    if(data.searched_transaction_terms) html += `<p><span class="badge">transaction</span> ${data.searched_transaction_terms.join(', ')}</p>`;
+  }
+  if(data.confirmed && data.confirmed.length){
+    html += `<h3>Confirmed ${data.confirmed.length}</h3><table><tr><th>Message ID</th><th>Sent</th><th>Subject</th><th>Sender</th></tr>`;
+    data.confirmed.sort((a,b)=> new Date(b.sent_at)-new Date(a.sent_at));
+    data.confirmed.forEach(i=>{
+      html += `<tr><td>${i.message_id}</td><td>${i.sent_at}</td><td>${escapeHtml(i.subject)}</td><td>${escapeHtml(i.sender||'')}</td></tr>`;
+    });
+    html += `</table>`;
+  }
+  if(data.possible && data.possible.length){
+    html += `<h3>Possible ${data.possible.length}</h3><table><tr><th>Score</th><th>Message ID</th><th>Sent</th><th>Subject</th><th>Sender</th></tr>`;
+    data.possible.sort((a,b)=> (b.score||0)-(a.score||0));
+    data.possible.forEach(i=>{
+      html += `<tr><td>${(i.score||0).toFixed(2)}</td><td>${i.message_id}</td><td>${i.sent_at}</td><td>${escapeHtml(i.subject)}</td><td>${escapeHtml(i.sender||'')}</td></tr>`;
+    });
+    html += `</table>`;
+  }
+  if(!data.searched_product_terms && !data.confirmed && !data.possible){
+    html = `<pre>${pretty?JSON.stringify(data,null,2):JSON.stringify(data)}</pre>`;
+  }
+  view.innerHTML = html;
+}
+function escapeHtml(s){ return s.replace(/[&<>"']/g,m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+document.getElementById('prettyBtn').onclick = ()=>{ pretty=!pretty; if(currentFile) openFile(currentFile); };
+document.getElementById('sortBtn').onclick = ()=>{
+  files.reverse();
+  renderList();
+};
+
+loadFiles();
+</script>
+</body>
+</html>
