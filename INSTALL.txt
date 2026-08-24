@@ -1,0 +1,8 @@
+$ uv venv .venv --python 3.12
+$ source .venv/bin/activate
+$ uv pip install -e .
+
+# Create a opencode.json
+$ cp examples/opencode/opencode.json .
+# Replace <your_meta_muse_glimmer_service_machine> with the hostname or IP address of your LLM server
+# Fix "command" such that the directory reflects where your source tree is
