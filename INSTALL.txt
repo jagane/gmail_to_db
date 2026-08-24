@@ -6,3 +6,6 @@ $ uv pip install -e .
 $ cp examples/opencode/opencode.json .
 # Replace <your_meta_muse_glimmer_service_machine> with the hostname or IP address of your LLM server
 # Fix "command" such that the directory reflects where your source tree is
+
+# Next, modify the env vars in scripts/run_mail_archive_sync.sh and run it from your crontab, for example:
+# 0 2 * * * /bin/bash /home/jagane/working/gmail_to_db/scripts/run_mail_archive_sync.sh >> /home/jagane/mail_sync.log 2>&1
