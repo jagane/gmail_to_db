@@ -4,8 +4,6 @@ This stores email as evidence first (the exact raw message and attachment bytes)
 
 ## Install and ingest
 
-To query the archive from Codex CLI, see [the MCP setup guide](docs/CODEX_MCP.md).
-
 PostgreSQL 14+ is recommended. The database user must be permitted to create the built-in `pg_trgm` extension.
 
 ```bash
